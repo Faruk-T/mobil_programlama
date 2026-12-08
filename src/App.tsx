@@ -29,6 +29,10 @@ import {
   MqttRoomTransport,
 } from './network/mqttTransport';
 import {
+  CLASSROOM_BOTS,
+  ClassroomBotSimulator,
+} from './network/botSimulator';
+import {
   clearHostState,
   generateUuid,
   getOrCreateActiveHostRoomCode,
@@ -222,6 +226,7 @@ function HostProjectorController({
   const [latencyMs, setLatencyMs] = useState<number>(18);
 
   const transportRef = useRef<MqttRoomTransport | null>(null);
+  const botSimRef = useRef<ClassroomBotSimulator | null>(null);
   const hostStateRef = useRef<HostPersistedState>(hostState);
   hostStateRef.current = hostState;
 
@@ -361,7 +366,6 @@ function HostProjectorController({
         (a) => a.questionIndex === prev.questionIndex,
       ).length;
 
-      // Auto-reveal once every joined developer has answered (when at least 2 players are in room)
       const allAnswered =
         totalPlayersCount >= 2 &&
         currentQuestionAnswersCount >= totalPlayersCount;
@@ -405,7 +409,6 @@ function HostProjectorController({
         createdAt: now,
       };
 
-      // Keep rescued "Kırtasiye" at index 0 and stream incoming student notes right below it
       const { nextNotes: withKirtasiye } = ensureKirtasiyeRescued(prev.notes);
       const nextNotes = [
         withKirtasiye[0],
@@ -437,6 +440,43 @@ function HostProjectorController({
       return next;
     });
   }, []);
+
+  // Initialize Classroom Bot Simulator (and re-arm if host reloaded with botsAdded = true)
+  useEffect(() => {
+    const sim = new ClassroomBotSimulator({
+      onBotJoin: applyJoin,
+      onBotAnswer: applyAnswer,
+      onBotNote: applyNote,
+      isTimerPaused: () => hostStateRef.current.timerPaused,
+    });
+    botSimRef.current = sim;
+
+    if (hostStateRef.current.botsAdded) {
+      sim.spawnClassroomBots(() => {
+        const current = hostStateRef.current;
+        if (current.phase === 'question') {
+          sim.scheduleAnswersForQuestion(current.questionIndex);
+        } else if (current.phase === 'boss') {
+          sim.triggerBossFinaleNotes();
+        }
+      });
+    }
+
+    return () => {
+      sim.destroy();
+      botSimRef.current = null;
+    };
+  }, [applyJoin, applyAnswer, applyNote]);
+
+  // Trigger bot responses automatically whenever question or boss finale starts
+  useEffect(() => {
+    if (!hostState.botsAdded || !botSimRef.current) return;
+    if (hostState.phase === 'question') {
+      botSimRef.current.scheduleAnswersForQuestion(hostState.questionIndex);
+    } else if (hostState.phase === 'boss') {
+      botSimRef.current.triggerBossFinaleNotes();
+    }
+  }, [hostState.botsAdded, hostState.phase, hostState.questionIndex]);
 
   // Setup MQTT-over-WSS Transport for Host Room
   useEffect(() => {
@@ -614,6 +654,7 @@ function HostProjectorController({
   };
 
   const handleResetRoom = () => {
+    botSimRef.current?.reset();
     clearHostState(hostState.roomCode);
     const freshCode = generateRoomCode();
     setActiveHostRoomCode(freshCode);
@@ -631,9 +672,64 @@ function HostProjectorController({
     });
   };
 
-  const handleAddBotsPlaceholder = () => {
-    // Wired to 30-Bot Classroom Simulator in Step 12
-    setHostState((prev) => ({ ...prev, botsAdded: true }));
+  const handleAddBots = () => {
+    if (hostState.botsAdded) return;
+
+    // If bots are added directly during Boss Finale, seed realistic round scores so Leaderboard & Podium look complete
+    if (hostState.phase === 'boss') {
+      setHostState((prev) => {
+        const seededPlayers = { ...prev.players };
+        const now = Date.now();
+        CLASSROOM_BOTS.forEach((bot, idx) => {
+          if (!seededPlayers[bot.playerId]) {
+            const correctCount = Math.max(4, 7 - Math.floor(idx / 5));
+            const maxStreak = Math.max(2, 6 - Math.floor(idx / 4));
+            const seededScore = Math.max(
+              2400,
+              8950 - idx * 175 - Math.floor(Math.random() * 45),
+            );
+            seededPlayers[bot.playerId] = {
+              playerId: bot.playerId,
+              nickname: bot.nickname,
+              avatarColor: pickAvatarColor(bot.nickname),
+              score: seededScore,
+              streak: maxStreak,
+              maxStreak,
+              correctCount,
+              answeredCount: 7,
+              joinedAt: now + idx,
+              lastSeenAt: now,
+              isBot: true,
+              sentNoteCount: 0,
+            };
+          }
+        });
+        const next: HostPersistedState = {
+          ...prev,
+          players: seededPlayers,
+          botsAdded: true,
+          updatedAt: now,
+        };
+        saveHostState(next);
+        transportRef.current?.publishStateImmediate(buildBroadcastPayload(next));
+        return next;
+      });
+    } else {
+      setHostState((prev) => {
+        const next = { ...prev, botsAdded: true, updatedAt: Date.now() };
+        saveHostState(next);
+        return next;
+      });
+    }
+
+    botSimRef.current?.spawnClassroomBots(() => {
+      const current = hostStateRef.current;
+      if (current.phase === 'question') {
+        botSimRef.current?.scheduleAnswersForQuestion(current.questionIndex);
+      } else if (current.phase === 'boss') {
+        botSimRef.current?.triggerBossFinaleNotes();
+      }
+    });
   };
 
   const joinUrl = useMemo(
@@ -682,7 +778,7 @@ function HostProjectorController({
           players={sortedPlayers}
           botsAdded={hostState.botsAdded}
           onStartOperation={handleStartOperation}
-          onAddBots={handleAddBotsPlaceholder}
+          onAddBots={handleAddBots}
           onSwitchToMobileJoin={(code) =>
             onSwitchToMobileJoin(code, hostState.brokerIndex)
           }
@@ -704,7 +800,7 @@ function HostProjectorController({
           onTogglePause={handleTogglePause}
           onRevealResults={handleRevealResults}
           onNextTask={handleNextTask}
-          onAddBots={handleAddBotsPlaceholder}
+          onAddBots={handleAddBots}
         />
       )}
 
@@ -717,7 +813,7 @@ function HostProjectorController({
           topLeaderboard={broadcastSnapshot.topLeaderboard}
           botsAdded={hostState.botsAdded}
           onShowPodium={handleShowPodium}
-          onAddBots={handleAddBotsPlaceholder}
+          onAddBots={handleAddBots}
         />
       )}
 
@@ -769,7 +865,7 @@ function MobilePlayerController({
         wakeLockRef.current = await navigator.wakeLock.request('screen');
       }
     } catch {
-      // Ignore WakeLock errors on unsupported browsers or low-battery mode
+      // Ignore WakeLock errors on unsupported browsers
     }
   }, []);
 
@@ -790,7 +886,6 @@ function MobilePlayerController({
     };
   }, [requestScreenWakeLock]);
 
-  // Connect to MQTT room and auto-rejoin if player already joined before page refresh
   useEffect(() => {
     const transport = new MqttRoomTransport({
       role: 'player',
