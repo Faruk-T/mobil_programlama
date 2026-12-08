@@ -142,7 +142,8 @@ export function HostArena({
     ? task.simulatorCaptionSolved
     : task.simulatorCaptionProblem;
 
-  const denominator = Math.max(totalPlayers, answeredCount, 1);
+  const targetParticipants = totalPlayers > 0 ? totalPlayers : 30;
+  const denominator = Math.max(targetParticipants, answeredCount, 1);
   const answerPercent =
     totalPlayers === 0 && answeredCount === 0
       ? 0
@@ -315,7 +316,7 @@ export function HostArena({
                   <div className="min-w-[220px] flex-1">
                     <div className="flex items-center justify-between text-xs font-bold">
                       <span className="text-slate-100">
-                        {answeredCount}/{totalPlayers || 30} Öğrenci Cevapladı
+                        {answeredCount}/{targetParticipants} Öğrenci Cevapladı
                       </span>
                       <span className="font-mono text-[#10B981]">
                         {answerPercent}%
@@ -440,8 +441,8 @@ export function HostArena({
         </div>
       </main>
 
-      {/* Docked Host Footer Bar */}
-      <footer className="border-t border-[#1E293B] bg-[#0D1526] px-4 py-3.5 sm:px-7">
+      {/* Sticky Always-Accessible Docked Host Footer Bar */}
+      <footer className="sticky bottom-0 z-30 border-t border-[#1E293B] bg-[#0D1526]/95 px-4 py-3.5 backdrop-blur sm:px-7">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3">
           <div className="text-xs font-medium text-slate-400">{TEAM_CREDITS}</div>
 
@@ -464,11 +465,11 @@ export function HostArena({
                   className="inline-flex items-center gap-2 rounded-xl border border-[#334155] bg-[#131C31] px-4 py-2.5 text-sm font-bold text-white transition hover:border-slate-400 hover:bg-[#1E293B]"
                 >
                   <Icon
-                    icon={timerPaused ? 'lucide:play' : 'lucide:timer'}
-                    className="h-4 w-4 text-slate-300"
+                    icon={timerPaused ? 'lucide:play' : 'lucide:pause'}
+                    className="h-4 w-4 text-[#F97316]"
                   />
                   <span>
-                    {timerPaused ? 'Süreyi Devam Ettir' : 'Süreyi Durdur'}
+                    {timerPaused ? 'Devam Et' : 'Süreyi Durdur'}
                   </span>
                 </button>
 

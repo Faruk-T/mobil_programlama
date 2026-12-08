@@ -125,9 +125,9 @@ export class ClassroomBotSimulator {
         ? task.correctOptionId
         : wrongOptions[Math.floor(Math.random() * wrongOptions.length)];
 
-      // Spread response times naturally between 1.4s and 16.8s; keep last 2 bots late so presenter retains manual control
-      const minDelay = idx >= CLASSROOM_BOTS.length - 2 ? 15800 : 1400;
-      const maxDelay = idx >= CLASSROOM_BOTS.length - 2 ? 18200 : 13200;
+      // Spread response times naturally across the 35s window; keep last 2 bots late so presenter retains manual control
+      const minDelay = idx >= CLASSROOM_BOTS.length - 2 ? 28500 : 1600;
+      const maxDelay = idx >= CLASSROOM_BOTS.length - 2 ? 32500 : 21500;
       const targetElapsedMs = Math.round(
         minDelay + Math.random() * (maxDelay - minDelay),
       );

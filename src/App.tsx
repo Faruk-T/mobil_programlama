@@ -695,8 +695,49 @@ function HostProjectorController({
     });
   };
 
-  const handleAddBots = () => {
-    if (hostState.botsAdded) return;
+  const handleToggleBots = () => {
+    if (hostState.botsAdded) {
+      botSimRef.current?.reset();
+      const botIds = new Set(CLASSROOM_BOTS.map((b) => b.playerId));
+      const botNames = new Set(CLASSROOM_BOTS.map((b) => b.nickname));
+
+      setHostState((prev) => {
+        const remainingPlayers: Record<string, PlayerRecord> = {};
+        Object.entries(prev.players).forEach(([id, p]) => {
+          if (!p.isBot && !botIds.has(id)) {
+            remainingPlayers[id] = p;
+          }
+        });
+
+        const remainingAnswers: Record<string, PlayerAnswer> = {};
+        Object.entries(prev.answers).forEach(([key, ans]) => {
+          if (!botIds.has(ans.playerId)) {
+            remainingAnswers[key] = ans;
+          }
+        });
+
+        const remainingNotes = prev.notes.filter(
+          (n) =>
+            n.isInitial ||
+            n.isRecoveredKirtasiye ||
+            !n.author ||
+            !botNames.has(n.author),
+        );
+
+        const next: HostPersistedState = {
+          ...prev,
+          players: remainingPlayers,
+          answers: remainingAnswers,
+          notes: remainingNotes,
+          botsAdded: false,
+          updatedAt: Date.now(),
+        };
+        saveHostState(next);
+        transportRef.current?.publishStateImmediate(buildBroadcastPayload(next));
+        return next;
+      });
+      return;
+    }
 
     // If bots are added directly during Boss Finale, seed realistic round scores so Leaderboard & Podium look complete
     if (hostState.phase === 'boss') {
@@ -801,7 +842,7 @@ function HostProjectorController({
           players={sortedPlayers}
           botsAdded={hostState.botsAdded}
           onStartOperation={handleStartOperation}
-          onAddBots={handleAddBots}
+          onToggleBots={handleToggleBots}
           onSwitchToMobileJoin={(code) =>
             onSwitchToMobileJoin(code, hostState.brokerIndex)
           }
@@ -823,7 +864,7 @@ function HostProjectorController({
           onTogglePause={handleTogglePause}
           onRevealResults={handleRevealResults}
           onNextTask={handleNextTask}
-          onAddBots={handleAddBots}
+          onAddBots={handleToggleBots}
         />
       )}
 
@@ -836,7 +877,7 @@ function HostProjectorController({
           topLeaderboard={broadcastSnapshot.topLeaderboard}
           botsAdded={hostState.botsAdded}
           onShowPodium={handleShowPodium}
-          onAddBots={handleAddBots}
+          onAddBots={handleToggleBots}
         />
       )}
 

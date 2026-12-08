@@ -22,18 +22,23 @@ export function HostTopBar({
   onResetRoom,
 }: HostTopBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const rightClusterRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !confirmResetOpen) return;
     const handleOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      if (
+        rightClusterRef.current &&
+        !rightClusterRef.current.contains(e.target as Node)
+      ) {
         setMenuOpen(false);
+        setConfirmResetOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
-  }, [menuOpen]);
+  }, [menuOpen, confirmResetOpen]);
 
   const isConnected = connectionStatus === 'connected';
   const isConnecting =
@@ -58,7 +63,7 @@ export function HostTopBar({
       : 'Yerel Mod · Hazır';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#1E293B] bg-[#0B1120]/95 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-[#1E293B] bg-[#0B1120]/95 backdrop-blur">
       <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-2.5 sm:px-7">
         {/* Left Course Badge */}
         <div className="inline-flex items-center gap-2 rounded-lg border border-[#1E293B] bg-[#131C31] px-3 py-1.5 text-xs font-bold tracking-wide text-slate-100">
@@ -73,7 +78,7 @@ export function HostTopBar({
         </div>
 
         {/* Center Browser URL Pill */}
-        <div className="hidden md:flex w-full max-w-md items-center justify-between rounded-lg border border-[#1E293B] bg-[#131C31] px-3.5 py-1.5 text-xs text-slate-300">
+        <div className="hidden lg:flex w-full max-w-md items-center justify-between rounded-lg border border-[#1E293B] bg-[#131C31] px-3.5 py-1.5 text-xs text-slate-300">
           <Icon icon="lucide:globe" className="h-3.5 w-3.5 text-slate-400" />
           <span className="font-medium tracking-tight text-slate-200">
             {getDisplayRepoAddress()}
@@ -81,12 +86,15 @@ export function HostTopBar({
           <Icon icon="lucide:lock" className="h-3.5 w-3.5 text-slate-400" />
         </div>
 
-        {/* Right WSS Status Dropdown + 60 FPS HOST Badge */}
-        <div className="relative flex items-center gap-2" ref={menuRef}>
+        {/* Right WSS Status Dropdown + Quick Room Reset + 60 FPS HOST Badge */}
+        <div className="relative flex items-center gap-2" ref={rightClusterRef}>
           <button
             type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            title="WSS Sunucusunu Değiştir veya Odayı Sıfırla"
+            onClick={() => {
+              setConfirmResetOpen(false);
+              setMenuOpen((prev) => !prev);
+            }}
+            title="WSS Sunucusunu Değiştir"
             className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors hover:brightness-110 ${badgeStyle}`}
           >
             <span className={`h-2 w-2 rounded-full ${dotStyle}`} />
@@ -94,10 +102,62 @@ export function HostTopBar({
             <Icon icon="lucide:chevron-down" className="h-3.5 w-3.5 opacity-75" />
           </button>
 
+          {/* Compact Yeni Oda Quick Reset Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              setConfirmResetOpen((prev) => !prev);
+            }}
+            title={`Mevcut odayı (${roomCode}) sıfırla ve yeni oda aç`}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#F97316]/40 bg-[#131C31] px-2.5 py-1.5 text-xs font-bold text-[#FDBA74] transition-colors hover:border-[#F97316] hover:bg-[#F97316]/15"
+          >
+            <Icon icon="lucide:rotate-ccw" className="h-3.5 w-3.5 text-[#F97316]" />
+            <span>Yeni Oda</span>
+          </button>
+
           <div className="hidden sm:inline-flex items-center rounded-lg border border-[#1E293B] bg-[#131C31] px-3 py-1.5 text-xs font-bold tracking-wide text-slate-300">
             60 FPS · HOST
           </div>
 
+          {/* Confirmation Popover for Quick Room Reset */}
+          {confirmResetOpen && (
+            <div className="absolute right-0 top-11 z-50 w-72 rounded-xl border border-[#F97316]/45 bg-[#131C31] p-3.5 shadow-2xl">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+                <Icon
+                  icon="lucide:alert-triangle"
+                  className="h-4 w-4 shrink-0 text-[#F97316]"
+                />
+                <span>Yeni Oda Başlatılsın mı?</span>
+              </div>
+              <p className="mt-1.5 text-[11.5px] leading-relaxed text-slate-300">
+                Mevcut <strong className="font-mono text-white">ODA: {roomCode}</strong>{' '}
+                kaydı temizlenecek ve yeni 4 haneli oda koduyla temiz Lobi
+                başlatılacak.
+              </p>
+              <div className="mt-3 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmResetOpen(false)}
+                  className="rounded-lg border border-[#334155] bg-[#0B1120] px-3 py-1.5 text-xs font-bold text-slate-300 transition hover:text-white"
+                >
+                  İptal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmResetOpen(false);
+                    onResetRoom();
+                  }}
+                  className="rounded-lg bg-[#F97316] px-3 py-1.5 text-xs font-extrabold text-white transition hover:bg-[#EA580C]"
+                >
+                  Evet, Sıfırla
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* WSS Broker Selection Popover */}
           {menuOpen && (
             <div className="absolute right-0 top-11 z-50 w-72 rounded-xl border border-[#1E293B] bg-[#131C31] p-2 shadow-2xl">
               <div className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -135,20 +195,6 @@ export function HostTopBar({
                   );
                 })}
               </div>
-
-              <div className="my-2 border-t border-[#1E293B]" />
-
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onResetRoom();
-                }}
-                className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-[#F97316] transition-colors hover:bg-[#F97316]/10"
-              >
-                <span>Yeni Oda Oluştur (ODA: {roomCode} Sıfırla)</span>
-                <Icon icon="lucide:refresh-cw" className="h-3.5 w-3.5" />
-              </button>
             </div>
           )}
         </div>

@@ -11,7 +11,7 @@ export interface HostLobbyProps {
   players: PlayerRecord[];
   botsAdded: boolean;
   onStartOperation: () => void;
-  onAddBots: () => void;
+  onToggleBots: () => void;
   onSwitchToMobileJoin: (roomCode: string) => void;
 }
 
@@ -21,14 +21,14 @@ export function HostLobby({
   players,
   botsAdded,
   onStartOperation,
-  onAddBots,
+  onToggleBots,
   onSwitchToMobileJoin,
 }: HostLobbyProps) {
   const [copied, setCopied] = useState(false);
   const [manualRoomInput, setManualRoomInput] = useState(roomCode);
 
   const playerCount = players.length;
-  const targetCapacity = 30;
+  const targetCapacity = Math.max(30, playerCount);
   const fillPercent = Math.min(
     100,
     Math.round((playerCount / targetCapacity) * 100),
@@ -253,11 +253,25 @@ export function HostLobby({
 
             <button
               type="button"
-              onClick={onAddBots}
-              disabled={botsAdded}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#334155] bg-[#131C31] px-4 py-2.5 text-sm font-bold text-white transition hover:border-slate-400 hover:bg-[#1E293B] disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={onToggleBots}
+              title={
+                botsAdded
+                  ? 'Eklenen 30 sanal botu listeden temizle'
+                  : 'Sınıf simülasyonu için 30 bot ekle'
+              }
+              className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition ${
+                botsAdded
+                  ? 'border-[#F97316]/55 bg-[#F97316]/12 text-[#FDBA74] hover:border-[#F97316] hover:bg-[#F97316]/20'
+                  : 'border-[#334155] bg-[#131C31] text-white hover:border-slate-400 hover:bg-[#1E293B]'
+              }`}
             >
-              <span>{botsAdded ? '30 Bot Aktif' : 'Bot Ekle (+30 Bot)'}</span>
+              <Icon
+                icon={botsAdded ? 'lucide:x' : 'lucide:bot'}
+                className="h-4 w-4"
+              />
+              <span>
+                {botsAdded ? '30 Bot Aktif (Kaldır)' : 'Bot Ekle (+30 Bot)'}
+              </span>
             </button>
           </div>
         </div>

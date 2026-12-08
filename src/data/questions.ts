@@ -68,9 +68,12 @@ export function createInitialNotesList(): NoteItem[] {
   return INITIAL_NOTES.map((note) => ({ ...note }));
 }
 
+export const TASK_DURATION_SEC = 35;
+export const TASK_DURATION_MS = 35000;
+
 /**
- * Score formula from IMPLEMENTATION_PLAN.md Section 5 (20s window):
- * Math.round((1000 - (elapsedMs / 20000) * 500) * Math.min(2.0, 1 + streak * 0.2))
+ * Score formula (35s window):
+ * Math.round((1000 - (elapsedMs / 35000) * 500) * Math.min(2.0, 1 + streak * 0.2))
  */
 export function calculateQuestionScore(
   isCorrect: boolean,
@@ -78,8 +81,8 @@ export function calculateQuestionScore(
   currentStreak: number,
 ): number {
   if (!isCorrect) return 0;
-  const clampedMs = Math.max(0, Math.min(20000, elapsedMs));
-  const speedBase = 1000 - (clampedMs / 20000) * 500;
+  const clampedMs = Math.max(0, Math.min(TASK_DURATION_MS, elapsedMs));
+  const speedBase = 1000 - (clampedMs / TASK_DURATION_MS) * 500;
   const multiplier = Math.min(2.0, 1 + currentStreak * 0.2);
   return Math.round(speedBase * multiplier);
 }
@@ -120,7 +123,7 @@ export const QUESTIONS: QuestionTask[] = [
       { id: 'D', text: 'final int _sayi = 3; // Sabit tanımlamak' },
     ],
     correctOptionId: 'B',
-    durationSec: 20,
+    durationSec: 35,
     analogy: {
       icon: 'lucide:clipboard-check',
       badgeTitle: 'Optik Form Benzetmesi: Değiştir ve haber ver',
@@ -180,7 +183,7 @@ export const QUESTIONS: QuestionTask[] = [
       },
     ],
     correctOptionId: 'A',
-    durationSec: 20,
+    durationSec: 35,
     analogy: {
       icon: 'lucide:school',
       badgeTitle: 'Tahta & Afiş Benzetmesi: Kapsamı daralt ve const kullan',
@@ -218,7 +221,7 @@ export const QUESTIONS: QuestionTask[] = [
       { id: 'D', text: 'notlar.notifyListeners();' },
     ],
     correctOptionId: 'B',
-    durationSec: 20,
+    durationSec: 35,
     analogy: {
       icon: 'lucide:mail',
       badgeTitle: 'Zarf Benzetmesi: Yeni liste atanmalı',
@@ -264,7 +267,7 @@ export const QUESTIONS: QuestionTask[] = [
       { id: 'D', text: 'context yerine GlobalKey().currentContext! zorlamak' },
     ],
     correctOptionId: 'B',
-    durationSec: 20,
+    durationSec: 35,
     analogy: {
       icon: 'lucide:radio',
       badgeTitle: 'Okul Anons Sistemi: Önce kaydını tamamla',
@@ -312,7 +315,7 @@ export const QUESTIONS: QuestionTask[] = [
       { id: 'D', text: 'AramaKutusu TextField bileşeninin içine' },
     ],
     correctOptionId: 'C',
-    durationSec: 20,
+    durationSec: 35,
     analogy: {
       icon: 'lucide:layers',
       badgeTitle: 'Giriş Holü Duyuru Panosu: En yakın ortak ata',
@@ -369,7 +372,7 @@ export const QUESTIONS: QuestionTask[] = [
       },
     ],
     correctOptionId: 'B',
-    durationSec: 20,
+    durationSec: 35,
     analogy: {
       icon: 'lucide:building-2',
       badgeTitle: 'Sekreterlik & Pano: İzlerken watch/Consumer, dilekçe verirken read',
@@ -425,7 +428,7 @@ export const QUESTIONS: QuestionTask[] = [
       },
     ],
     correctOptionId: 'A',
-    durationSec: 20,
+    durationSec: 35,
     analogy: {
       icon: 'lucide:sliders-horizontal',
       badgeTitle: 'Müdürlük Sırası & Sınav Panosu: Sadece ihtiyacın olanı dinle',
