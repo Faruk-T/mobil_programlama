@@ -6,6 +6,7 @@ export interface ParsedRouteParams {
   mode: AppMode;
   roomCode: string | null;
   brokerIndex: number | null;
+  forcedHost: boolean;
 }
 
 /**
@@ -34,11 +35,17 @@ export function sanitizeRoomCode(raw: string | null | undefined): string | null 
   return cleaned;
 }
 
+export function isMobileViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.innerWidth < 768;
+}
+
 export function parseUrlParams(href: string = window.location.href): ParsedRouteParams {
   try {
     const url = new URL(href);
     const roomParam = sanitizeRoomCode(url.searchParams.get('room'));
     const brokerRaw = url.searchParams.get('b');
+    const forcedHost = url.searchParams.get('host') === '1';
     const parsedBroker =
       brokerRaw !== null && /^[0-3]$/.test(brokerRaw) ? Number(brokerRaw) : null;
 
@@ -47,6 +54,16 @@ export function parseUrlParams(href: string = window.location.href): ParsedRoute
         mode: 'player',
         roomCode: roomParam,
         brokerIndex: parsedBroker,
+        forcedHost: false,
+      };
+    }
+
+    if (!forcedHost && isMobileViewport()) {
+      return {
+        mode: 'player',
+        roomCode: null,
+        brokerIndex: parsedBroker,
+        forcedHost: false,
       };
     }
 
@@ -54,12 +71,14 @@ export function parseUrlParams(href: string = window.location.href): ParsedRoute
       mode: 'host',
       roomCode: null,
       brokerIndex: parsedBroker,
+      forcedHost,
     };
   } catch {
     return {
-      mode: 'host',
+      mode: isMobileViewport() ? 'player' : 'host',
       roomCode: null,
       brokerIndex: null,
+      forcedHost: false,
     };
   }
 }
@@ -69,24 +88,32 @@ export function parseUrlParams(href: string = window.location.href): ParsedRoute
  */
 export function buildPlayerJoinUrl(
   roomCode: string,
-  brokerIndex: number,
+  brokerIndex?: number | null,
   baseHref: string = window.location.href,
 ): string {
   const url = new URL(baseHref);
   url.search = '';
   url.hash = '';
   url.searchParams.set('room', roomCode.toUpperCase());
-  url.searchParams.set('b', String(brokerIndex));
+  if (brokerIndex !== null && brokerIndex !== undefined) {
+    url.searchParams.set('b', String(brokerIndex));
+  }
   return url.toString();
 }
 
 /**
- * Updates browser URL query parameters to transition into Player or Host mode without full reload.
+ * Builds root URL for Host/Projector mode (`?host=1` when forced on narrow screens).
  */
-export function buildHostRootUrl(baseHref: string = window.location.href): string {
+export function buildHostRootUrl(
+  forceHostParam: boolean = false,
+  baseHref: string = window.location.href,
+): string {
   const url = new URL(baseHref);
   url.search = '';
   url.hash = '';
+  if (forceHostParam) {
+    url.searchParams.set('host', '1');
+  }
   return url.toString();
 }
 

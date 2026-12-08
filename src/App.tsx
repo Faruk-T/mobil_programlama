@@ -25,6 +25,7 @@ import {
   RECOVERED_KIRTASIYE_NOTE,
 } from './data/questions';
 import {
+  discoverBrokerWithRetainedRoom,
   makeAnswerDedupKey,
   MqttRoomTransport,
 } from './network/mqttTransport';
@@ -46,6 +47,7 @@ import {
   setActiveHostRoomCode,
 } from './utils/storage';
 import {
+  buildHostRootUrl,
   buildPlayerJoinUrl,
   generateRoomCode,
   parseUrlParams,
@@ -181,11 +183,31 @@ function ensureKirtasiyeRescued(notes: NoteItem[]): {
 export default function App() {
   const [route, setRoute] = useState(() => parseUrlParams());
 
-  if (route.mode === 'player' && route.roomCode) {
+  if (route.mode === 'player') {
     return (
       <MobilePlayerController
         roomCode={route.roomCode}
         initialBrokerIndex={route.brokerIndex}
+        onSetRoomCode={(nextRoom) => {
+          const upper = nextRoom.toUpperCase();
+          const nextUrl = buildPlayerJoinUrl(upper, route.brokerIndex);
+          window.history.replaceState(null, '', nextUrl);
+          setRoute((prev) => ({
+            ...prev,
+            mode: 'player',
+            roomCode: upper,
+          }));
+        }}
+        onOpenHostMode={() => {
+          const hostUrl = buildHostRootUrl(true);
+          window.history.replaceState(null, '', hostUrl);
+          setRoute({
+            mode: 'host',
+            roomCode: null,
+            brokerIndex: route.brokerIndex,
+            forcedHost: true,
+          });
+        }}
       />
     );
   }
@@ -200,6 +222,7 @@ export default function App() {
           mode: 'player',
           roomCode: targetRoom.toUpperCase(),
           brokerIndex: brokerIdx,
+          forcedHost: false,
         });
       }}
     />
@@ -832,24 +855,37 @@ function HostProjectorController({
 }
 
 interface MobilePlayerControllerProps {
-  roomCode: string;
+  roomCode: string | null;
   initialBrokerIndex: number | null;
+  onSetRoomCode: (roomCode: string) => void;
+  onOpenHostMode: () => void;
 }
 
 function MobilePlayerController({
   roomCode,
   initialBrokerIndex,
+  onSetRoomCode,
+  onOpenHostMode,
 }: MobilePlayerControllerProps) {
   const [profile, setProfile] = useState<PlayerLocalProfile>(() =>
     loadOrCreatePlayerProfile(),
   );
   const [progress, setProgress] = useState<PlayerRoomProgress>(() =>
-    loadPlayerRoomProgress(roomCode),
+    roomCode
+      ? loadPlayerRoomProgress(roomCode)
+      : {
+          roomCode: '',
+          joined: false,
+          submittedAnswers: {},
+          sentNotes: [],
+        },
   );
   const [remoteState, setRemoteState] = useState<BroadcastGameState | null>(
     null,
   );
-  const [connStatus, setConnStatus] = useState<ConnectionStatus>('connecting');
+  const [connStatus, setConnStatus] = useState<ConnectionStatus>(
+    roomCode ? 'connecting' : 'offline',
+  );
   const [latencyMs, setLatencyMs] = useState<number>(18);
   const [questionEnteredAt, setQuestionEnteredAt] = useState<number>(() =>
     Date.now(),
@@ -858,6 +894,15 @@ function MobilePlayerController({
   const transportRef = useRef<MqttRoomTransport | null>(null);
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const lastSeenQuestionRef = useRef<number>(-1);
+  const resyncedMissingSnapshotRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (roomCode) {
+      setProgress(loadPlayerRoomProgress(roomCode));
+      setRemoteState(null);
+      resyncedMissingSnapshotRef.current = false;
+    }
+  }, [roomCode]);
 
   const requestScreenWakeLock = useCallback(async () => {
     try {
@@ -887,63 +932,120 @@ function MobilePlayerController({
   }, [requestScreenWakeLock]);
 
   useEffect(() => {
-    const transport = new MqttRoomTransport({
-      role: 'player',
-      roomCode,
-      initialBrokerIndex: initialBrokerIndex ?? 0,
-      callbacks: {
-        onStatusChange: (status, _b, rtt) => {
-          setConnStatus(status);
-          setLatencyMs(rtt);
-          if (status === 'connected') {
+    if (!roomCode) {
+      setConnStatus('offline');
+      return;
+    }
+
+    let cancelled = false;
+    setConnStatus('connecting');
+
+    const startRoomConnection = async () => {
+      let targetBroker = initialBrokerIndex;
+      if (targetBroker === null) {
+        const discovered = await discoverBrokerWithRetainedRoom(roomCode);
+        if (cancelled) return;
+        targetBroker = discovered.brokerIndex;
+        if (discovered.initialState) {
+          setRemoteState(discovered.initialState);
+          if (discovered.initialState.phase === 'question') {
+            lastSeenQuestionRef.current = discovered.initialState.questionIndex;
+            setQuestionEnteredAt(Date.now());
+          }
+        }
+      }
+
+      if (cancelled) return;
+
+      const transport = new MqttRoomTransport({
+        role: 'player',
+        roomCode,
+        initialBrokerIndex: targetBroker ?? 0,
+        callbacks: {
+          onStatusChange: (status, _b, rtt) => {
+            setConnStatus(status);
+            setLatencyMs(rtt);
+            if (status === 'connected') {
+              const currentProfile = loadOrCreatePlayerProfile();
+              const currentProgress = loadPlayerRoomProgress(roomCode);
+              if (currentProgress.joined && currentProfile.nickname) {
+                transport.publishJoin({
+                  playerId: currentProfile.playerId,
+                  nickname: currentProfile.nickname,
+                  ts: Date.now(),
+                });
+              }
+            }
+          },
+          onStateReceived: (incoming) => {
+            if (!incoming || incoming.roomCode !== roomCode.toUpperCase()) {
+              return;
+            }
+            setRemoteState(incoming);
+            if (
+              incoming.phase === 'question' &&
+              incoming.questionIndex !== lastSeenQuestionRef.current
+            ) {
+              lastSeenQuestionRef.current = incoming.questionIndex;
+              setQuestionEnteredAt(Date.now());
+            }
+
             const currentProfile = loadOrCreatePlayerProfile();
             const currentProgress = loadPlayerRoomProgress(roomCode);
-            if (currentProgress.joined && currentProfile.nickname) {
+            if (
+              currentProgress.joined &&
+              currentProfile.nickname &&
+              !incoming.playerSnapshots?.[currentProfile.playerId] &&
+              !resyncedMissingSnapshotRef.current
+            ) {
+              resyncedMissingSnapshotRef.current = true;
               transport.publishJoin({
                 playerId: currentProfile.playerId,
                 nickname: currentProfile.nickname,
                 ts: Date.now(),
               });
             }
-          }
+          },
         },
-        onStateReceived: (incoming) => {
-          if (!incoming || incoming.roomCode !== roomCode.toUpperCase()) return;
-          setRemoteState(incoming);
-          if (
-            incoming.phase === 'question' &&
-            incoming.questionIndex !== lastSeenQuestionRef.current
-          ) {
-            lastSeenQuestionRef.current = incoming.questionIndex;
-            setQuestionEnteredAt(Date.now());
-          }
-        },
-      },
-    });
+      });
 
-    transportRef.current = transport;
-    void transport.start(false);
+      transportRef.current = transport;
+      await transport.start(false);
+    };
+
+    void startRoomConnection();
 
     return () => {
-      transport.destroy();
-      transportRef.current = null;
+      cancelled = true;
+      if (transportRef.current) {
+        transportRef.current.destroy();
+        transportRef.current = null;
+      }
     };
   }, [roomCode, initialBrokerIndex]);
 
-  const handleJoinSubmit = (nickname: string) => {
+  const handleJoinSubmit = (targetRoomCode: string, nickname: string) => {
     void requestScreenWakeLock();
+    const upperRoom = targetRoomCode.toUpperCase();
     const updatedProfile = savePlayerProfile({
       ...profile,
       nickname,
     });
     setProfile(updatedProfile);
 
+    const baseProgress = loadPlayerRoomProgress(upperRoom);
     const updatedProgress: PlayerRoomProgress = {
-      ...progress,
+      ...baseProgress,
+      roomCode: upperRoom,
       joined: true,
     };
     savePlayerRoomProgress(updatedProgress);
     setProgress(updatedProgress);
+
+    if (roomCode?.toUpperCase() !== upperRoom) {
+      onSetRoomCode(upperRoom);
+      return;
+    }
 
     transportRef.current?.publishJoin({
       playerId: updatedProfile.playerId,
@@ -1014,23 +1116,29 @@ function MobilePlayerController({
   const submittedForCurrent =
     progress.submittedAnswers[activeQuestionIndex]?.optionId ?? null;
 
-  const isJoined = Boolean(progress.joined && profile.nickname);
+  const isJoined = Boolean(roomCode && progress.joined && profile.nickname);
+  const mySentNotesCount = Math.max(
+    mySnapshot?.n ?? 0,
+    progress.sentNotes.length,
+  );
 
   return (
     <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#0B1120] text-slate-100">
       <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
         {/* Mobile Top Status Bar */}
-        <header className="mb-3.5 flex items-center justify-between gap-2">
+        <header className="mb-3 flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-[#1E293B] bg-[#131C31] px-3 py-1.5 text-xs font-bold text-slate-200">
             <span
               className={`h-2 w-2 rounded-full ${
                 connStatus === 'connected'
                   ? 'bg-[#10B981]'
-                  : 'bg-[#F97316] animate-pulse'
+                  : roomCode
+                    ? 'bg-[#F97316] animate-pulse'
+                    : 'bg-slate-500'
               }`}
             />
             <span className="font-mono">
-              ODA: {roomCode} · {latencyMs}ms
+              {roomCode ? `ODA: ${roomCode} · ${latencyMs}ms` : 'ODA BEKLENİYOR'}
             </span>
           </div>
 
@@ -1050,6 +1158,7 @@ function MobilePlayerController({
             joined={isJoined}
             totalPlayers={remoteState?.totalPlayers ?? 0}
             onJoinSubmit={handleJoinSubmit}
+            onOpenHostMode={onOpenHostMode}
           />
         ) : phase === 'question' || phase === 'reveal' ? (
           <MobileCodeTask
@@ -1063,7 +1172,7 @@ function MobilePlayerController({
           <MobileAddNoteForm
             nickname={profile.nickname}
             totalPlayers={remoteState?.totalPlayers ?? 30}
-            sentNotesCount={progress.sentNotes.length}
+            sentNotesCount={mySentNotesCount}
             onSendNote={handleSendNote}
           />
         ) : (
@@ -1074,7 +1183,7 @@ function MobilePlayerController({
             rank={myRank}
             correctCount={myCorrect}
             maxStreak={myMaxStreak}
-            sentNotesCount={progress.sentNotes.length}
+            sentNotesCount={mySentNotesCount}
           />
         )}
       </div>

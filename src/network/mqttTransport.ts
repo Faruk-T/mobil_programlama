@@ -125,6 +125,88 @@ export async function discoverFastestBroker(
   });
 }
 
+/**
+ * Finds which of the 4 WSS brokers holds the retained room state when a student enters a 4-digit room code manually without `?b=`.
+ */
+export async function discoverBrokerWithRetainedRoom(
+  roomCode: string,
+  timeoutMs: number = 2800,
+): Promise<{ brokerIndex: number; initialState: BroadcastGameState | null }> {
+  const topics = getRoomTopics(roomCode);
+  return new Promise((resolve) => {
+    let settled = false;
+    let firstConnectedIndex: number | null = null;
+    const tempClients: MqttClient[] = [];
+
+    const cleanupAll = () => {
+      for (const c of tempClients) {
+        try {
+          c.end(true);
+        } catch {
+          // Ignore cleanup errors
+        }
+      }
+    };
+
+    const timer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        cleanupAll();
+        resolve({
+          brokerIndex: firstConnectedIndex ?? 0,
+          initialState: null,
+        });
+      }
+    }, timeoutMs);
+
+    WSS_BROKERS.forEach((broker) => {
+      try {
+        const probe = mqtt.connect(broker.url, {
+          clientId: `mp10_find_${broker.index}_${Math.random().toString(36).slice(2, 8)}`,
+          clean: true,
+          connectTimeout: timeoutMs,
+          reconnectPeriod: 0,
+          keepalive: 15,
+        });
+        tempClients.push(probe);
+
+        probe.on('connect', () => {
+          if (firstConnectedIndex === null) {
+            firstConnectedIndex = broker.index;
+          }
+          probe.subscribe(topics.state, { qos: 1 });
+        });
+
+        probe.on('message', (topic: string, buffer: Uint8Array) => {
+          if (settled || topic !== topics.state) return;
+          try {
+            const text = new TextDecoder().decode(buffer);
+            const state = JSON.parse(text) as BroadcastGameState;
+            if (state && state.roomCode === roomCode.toUpperCase()) {
+              settled = true;
+              window.clearTimeout(timer);
+              cleanupAll();
+              resolve({ brokerIndex: broker.index, initialState: state });
+            }
+          } catch {
+            // Ignore malformed retained payload
+          }
+        });
+
+        probe.on('error', () => {
+          try {
+            probe.end(true);
+          } catch {
+            // Ignore probe error
+          }
+        });
+      } catch {
+        // Ignore WebSocket errors
+      }
+    });
+  });
+}
+
 export interface TransportCallbacks {
   onStatusChange?: (
     status: ConnectionStatus,

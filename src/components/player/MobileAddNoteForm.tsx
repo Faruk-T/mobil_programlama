@@ -51,8 +51,7 @@ export function MobileAddNoteForm({
           </h1>
         </div>
         <p className="mt-0.5 text-xs font-medium text-slate-400">
-          {Math.max(1, totalPlayers)}/30 Geliştirici Aktif · Notunu Tahtaya
-          Gönder!
+          {Math.max(1, totalPlayers)} Geliştirici Aktif · Notunu Tahtaya Gönder!
         </p>
 
         {/* Yeni Not Ekle Card (inputs strictly >= 16px text-base to prevent iOS zoom) */}
