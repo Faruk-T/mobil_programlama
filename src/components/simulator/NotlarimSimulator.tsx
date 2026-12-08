@@ -322,27 +322,29 @@ export function NotlarimSimulator({
             </div>
 
             {/* AppBar: Notlarım */}
-            <div className="flex items-center justify-between gap-1.5 px-3.5 pt-1.5 pb-2">
-              <div className="flex items-baseline gap-1.5 min-w-0">
-                <span className="text-[15px] font-extrabold tracking-tight text-slate-900">
+            <div className="flex items-center justify-between gap-1.5 px-3 pt-1.5 pb-2">
+              <div className="flex min-w-0 items-baseline gap-1 whitespace-nowrap">
+                <span className="text-[14.5px] font-extrabold tracking-tight text-slate-900">
                   Notlarım
                 </span>
-                <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                <span className="text-[10.5px] font-semibold text-slate-500">
                   {renderedNotes.length} not
                 </span>
               </div>
 
               {telemetry.appBarBadge ? (
-                <RebuildBox
-                  inlineBadge
-                  state={telemetry.appBarBadge.state}
-                  count={telemetry.appBarBadge.count}
-                  labelPrefix={telemetry.appBarBadge.prefix}
-                >
-                  {null}
-                </RebuildBox>
+                <div className="shrink-0">
+                  <RebuildBox
+                    inlineBadge
+                    state={telemetry.appBarBadge.state}
+                    count={telemetry.appBarBadge.count}
+                    labelPrefix={telemetry.appBarBadge.prefix}
+                  >
+                    {null}
+                  </RebuildBox>
+                </div>
               ) : (
-                <Icon icon="lucide:search" className="h-3.5 w-3.5 text-slate-400" />
+                <Icon icon="lucide:search" className="h-3.5 w-3.5 shrink-0 text-slate-400" />
               )}
             </div>
 

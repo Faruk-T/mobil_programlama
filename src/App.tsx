@@ -104,6 +104,11 @@ function computeSortedLeaderboard(
     correctCount: p.correctCount,
     answeredCount: p.answeredCount,
     rank: idx + 1,
+    avgResponseMs:
+      p.answeredCount > 0 && p.totalResponseMs
+        ? Math.round(p.totalResponseMs / p.answeredCount)
+        : undefined,
+    sentNoteCount: p.sentNoteCount,
   }));
 }
 
@@ -360,6 +365,7 @@ function HostProjectorController({
         maxStreak: nextMaxStreak,
         correctCount: existingPlayer.correctCount + (isCorrect ? 1 : 0),
         answeredCount: existingPlayer.answeredCount + 1,
+        totalResponseMs: (existingPlayer.totalResponseMs ?? 0) + elapsedMs,
         lastSeenAt: now,
       };
 
@@ -752,6 +758,7 @@ function HostProjectorController({
               2400,
               8950 - idx * 175 - Math.floor(Math.random() * 45),
             );
+            const seededAvgMs = 2100 + idx * 240 + Math.floor(Math.random() * 180);
             seededPlayers[bot.playerId] = {
               playerId: bot.playerId,
               nickname: bot.nickname,
@@ -761,6 +768,7 @@ function HostProjectorController({
               maxStreak,
               correctCount,
               answeredCount: 7,
+              totalResponseMs: seededAvgMs * 7,
               joinedAt: now + idx,
               lastSeenAt: now,
               isBot: true,

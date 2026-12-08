@@ -36,7 +36,7 @@ export function RebuildBox({
     if (state === 'rebuild') {
       return (
         <span
-          className={`inline-flex items-center rounded-full bg-[#F97316] px-2 py-0.5 text-[9.5px] font-bold text-white shadow-sm ${
+          className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-[#F97316] px-1.5 py-0.5 text-[9px] font-bold leading-none text-white shadow-sm ${
             flashing ? 'animate-rebuild-flash' : ''
           }`}
         >
@@ -46,7 +46,7 @@ export function RebuildBox({
     }
     if (state === 'exempt') {
       return (
-        <span className="inline-flex items-center rounded-full bg-[#10B981] px-2 py-0.5 text-[9.5px] font-bold text-white shadow-sm">
+        <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-[#10B981] px-1.5 py-0.5 text-[9px] font-bold leading-none text-white shadow-sm">
           {badgeText}
         </span>
       );
@@ -67,12 +67,12 @@ export function RebuildBox({
     <div className={`relative rounded-xl transition-all duration-200 ${borderClasses} ${className}`}>
       {children}
       {state === 'rebuild' && (
-        <span className="pointer-events-none absolute right-2 top-2 inline-flex items-center rounded-full bg-[#F97316] px-2 py-0.5 text-[9px] font-bold leading-none text-white shadow-sm">
+        <span className="pointer-events-none absolute right-2 top-2 inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-[#F97316] px-1.5 py-0.5 text-[9px] font-bold leading-none text-white shadow-sm">
           {badgeText}
         </span>
       )}
       {state === 'exempt' && (
-        <span className="pointer-events-none absolute right-2 top-2 inline-flex items-center rounded-full bg-[#10B981] px-2 py-0.5 text-[9px] font-bold leading-none text-white shadow-sm">
+        <span className="pointer-events-none absolute right-2 top-2 inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-[#10B981] px-1.5 py-0.5 text-[9px] font-bold leading-none text-white shadow-sm">
           {badgeText}
         </span>
       )}

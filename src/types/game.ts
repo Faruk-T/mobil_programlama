@@ -87,6 +87,7 @@ export interface PlayerRecord {
   lastSeenAt: number;
   isBot?: boolean;
   sentNoteCount: number;
+  totalResponseMs?: number;
 }
 
 export interface LeaderboardEntry {
@@ -99,6 +100,8 @@ export interface LeaderboardEntry {
   correctCount: number;
   answeredCount: number;
   rank: number;
+  avgResponseMs?: number;
+  sentNoteCount?: number;
 }
 
 export interface CompactPlayerSnapshot {

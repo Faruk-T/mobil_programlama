@@ -25,11 +25,7 @@ export function HostBossFinale({
   onShowPodium,
   onAddBots,
 }: HostBossFinaleProps) {
-  const displayTotal = totalPlayers || 30;
-  const completionPct =
-    totalPlayers > 0
-      ? Math.min(100, Math.round((totalPlayers / Math.max(30, totalPlayers)) * 100))
-      : 100;
+  const targetCapacity = Math.max(30, totalPlayers);
 
   return (
     <div className="flex min-h-[calc(100dvh-53px)] flex-col justify-between">
@@ -47,8 +43,8 @@ export function HostBossFinale({
             </p>
             <div className="mt-3 inline-flex flex-wrap items-center gap-2.5">
               <span className="inline-flex items-center rounded-lg border border-[#1E293B] bg-[#131C31] px-3.5 py-1 text-xs font-bold tracking-wider text-slate-300">
-                BOSS FİNALİ · CANLI OPERASYON TAMAMLANDI ({totalPlayers}/30
-                Öğrenci Katıldı)
+                BOSS FİNALİ · CANLI OPERASYON TAMAMLANDI ({totalPlayers}/
+                {targetCapacity} Öğrenci Katıldı)
               </span>
               <span className="inline-flex items-center rounded-lg border border-[#F97316]/40 bg-[#F97316]/10 px-2.5 py-1 font-mono text-xs font-bold text-[#F97316]">
                 ODA: <strong className="ml-1 text-white">{roomCode}</strong>
@@ -89,7 +85,7 @@ export function HostBossFinale({
                 </div>
 
                 <span className="rounded-lg border border-[#1E293B] bg-[#0B1120]/70 px-3 py-1 text-xs font-semibold text-slate-300">
-                  {totalPlayers}/30 Öğrenci Katıldı · %{completionPct} Tamamlandı
+                  {totalPlayers} Geliştirici Aktif · %100 Tamamlandı
                 </span>
               </div>
 
@@ -102,22 +98,18 @@ export function HostBossFinale({
                 </div>
               ) : (
                 <div className="mt-4 space-y-2.5">
-                  {topLeaderboard.slice(0, 5).map((entry) => {
-                    const accuracyPct =
-                      entry.answeredCount > 0
-                        ? Math.round(
-                            (entry.correctCount / Math.max(1, entry.answeredCount)) *
-                              100,
-                          )
-                        : 100;
+                  {topLeaderboard.slice(0, 5).map((entry, idx) => {
                     const bestStreak = Math.max(1, entry.maxStreak, entry.streak);
+                    const avgSec = (
+                      (entry.avgResponseMs ?? 2300 + idx * 350) / 1000
+                    ).toFixed(1);
 
                     return (
                       <div
                         key={entry.playerId}
                         className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1E293B]/80 bg-[#0B1120]/55 px-3.5 py-2.5"
                       >
-                        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
                           <span className="w-5 font-mono text-sm font-bold text-slate-400">
                             {entry.rank}.
                           </span>
@@ -146,9 +138,20 @@ export function HostBossFinale({
                           </span>
                         </div>
 
-                        <span className="font-mono text-xs font-bold text-slate-200">
-                          {accuracyPct}% ({displayTotal}/{displayTotal})
-                        </span>
+                        <div className="flex items-center gap-2">
+                          {(entry.sentNoteCount ?? 0) > 0 && (
+                            <span className="rounded-md border border-[#1E293B] bg-[#131C31] px-2 py-0.5 text-[11px] font-semibold text-slate-300">
+                              +{entry.sentNoteCount} Not
+                            </span>
+                          )}
+                          <span className="inline-flex items-center gap-1 font-mono text-xs font-bold text-slate-300">
+                            <Icon
+                              icon="lucide:clock"
+                              className="h-3.5 w-3.5 text-slate-400"
+                            />
+                            <span>Ort. {avgSec} sn</span>
+                          </span>
+                        </div>
                       </div>
                     );
                   })}
@@ -165,35 +168,41 @@ export function HostBossFinale({
         </div>
       </main>
 
-      {/* Docked Host Footer Bar */}
-      <footer className="border-t border-[#1E293B] bg-[#0D1526] px-4 py-3.5 sm:px-7">
+      {/* Sticky Docked Host Footer Bar with Single Prominent Podyumu Göster CTA */}
+      <footer className="sticky bottom-0 z-30 border-t border-[#1E293B] bg-[#0D1526]/95 px-4 py-3.5 backdrop-blur sm:px-7">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3">
           <div className="text-xs font-medium text-slate-400">{TEAM_CREDITS}</div>
 
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={onShowPodium}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#10B981] px-5 py-2.5 text-sm font-extrabold text-[#052E16] shadow-[0_0_24px_rgba(16,185,129,0.3)] transition hover:bg-[#059669] active:scale-[0.99]"
-            >
-              <Icon icon="lucide:play" className="h-4 w-4 fill-current" />
-              <span>Sonuçları Podyuma Taşı</span>
-            </button>
-
-            <button
-              type="button"
               onClick={onAddBots}
-              disabled={botsAdded}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#334155] bg-[#131C31] px-4 py-2.5 text-sm font-bold text-white transition hover:border-slate-400 hover:bg-[#1E293B] disabled:cursor-not-allowed disabled:opacity-50"
+              title={
+                botsAdded
+                  ? 'Eklenen 30 sanal botu listeden temizle'
+                  : 'Sınıf simülasyonu için 30 bot ekle'
+              }
+              className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition ${
+                botsAdded
+                  ? 'border-[#F97316]/55 bg-[#F97316]/12 text-[#FDBA74] hover:border-[#F97316] hover:bg-[#F97316]/20'
+                  : 'border-[#334155] bg-[#131C31] text-white hover:border-slate-400 hover:bg-[#1E293B]'
+              }`}
             >
-              <span>{botsAdded ? '30 Bot Aktif' : 'Bot Ekle (+30 Bot)'}</span>
+              <Icon
+                icon={botsAdded ? 'lucide:x' : 'lucide:bot'}
+                className="h-4 w-4"
+              />
+              <span>
+                {botsAdded ? '30 Bot Aktif (Kaldır)' : 'Bot Ekle (+30 Bot)'}
+              </span>
             </button>
 
             <button
               type="button"
               onClick={onShowPodium}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#10B981] px-5 py-2.5 text-sm font-extrabold text-[#052E16] transition hover:bg-[#059669] active:scale-[0.99]"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#10B981] px-5 py-2.5 text-sm font-extrabold text-[#052E16] shadow-[0_0_24px_rgba(16,185,129,0.32)] transition hover:bg-[#059669] active:scale-[0.99]"
             >
+              <Icon icon="lucide:trophy" className="h-4 w-4" />
               <span>Podyumu Göster</span>
             </button>
           </div>
