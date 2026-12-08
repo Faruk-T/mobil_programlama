@@ -1,0 +1,31 @@
+{
+  "name": "16ms-state-kurtarma-operasyonu",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Mobil Programlama Hafta 10 — 16ms: State Kurtarma Operasyonu (Durum Yönetimi Simülasyonu & Canlı Hata Avı Arenası)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@iconify-json/fluent-color": "^1.2.5",
+    "@iconify-json/lucide": "^1.2.36",
+    "@iconify/react": "^5.2.0",
+    "mqtt": "^5.10.4",
+    "qrcode.react": "^4.2.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.14",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.0.14",
+    "typescript": "~5.7.2",
+    "vite": "^6.2.1"
+  }
+}
